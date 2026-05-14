@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clicker Ultimate</title>
+    <style>
+        :root { --bg: #808080; --text: #000000; --panel: #666666; --btn-border: #222; }
+        .light-theme { --bg: #f0f0f0; --text: #111111; --panel: #dddddd; --btn-border: #999; }
+        body { background-color: var(--bg); color: var(--text); display: flex; height: 100vh; margin: 0; font-family: Arial, sans-serif; user-select: none; overflow: hidden; position: relative; }
+        
+        /* Экраны */
+        .screen { position: absolute; top:0; left:0; width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; box-sizing:border-box; }
+        #game-screen { display: none; flex-direction: row; }
+        
+        /* Главное меню */
+        h1 { font-size: 48px; margin-bottom: 40px; text-shadow: 2px 2px 4px rgba(0,0,0,0.2); }
+        .menu-btn { background: #444; color: #fff; border: 2px solid #222; padding: 15px 40px; font-size: 20px; font-weight: bold; border-radius: 8px; cursor: pointer; margin: 10px; min-width: 200px; }
+        .menu-btn:hover { background: #555; }
+
+        /* Игровой интерфейс */
+        .game-container { display: flex; flex-direction: column; align-items: center; justify-content: center; flex-grow: 1; height: 100%; position: relative; }
+        #counter { font-size: 48px; font-weight: bold; margin-bottom: 30px; }
+        
+        /* Главная кнопка */
+        #click-btn { width: 150px; height: 150px; background-color: #ff0000; border: 5px solid rgba(0,0,0,0.2); border-radius: 50%; cursor: pointer; box-shadow: 0 8px 0 rgba(0,0,0,0.3), 0 15px 20px rgba(0,0,0,0.3); transition: transform 0.05s, background-color 0.3s; outline: none; }
+        #click-btn:active { transform: translateY(8px); box-shadow: 0 0px 0 rgba(0,0,0,0.3), 0 5px 10px rgba(0,0,0,0.3); }
+        
+        /* Вылетающий текст */
+        .floating-text { position: absolute; font-size: 24px; font-weight: bold; color: var(--text); pointer-events: none; animation: floatUp 0.6s ease-out forwards; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+        @keyframes floatUp { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1.2); } }
+
+        /* Магазин */
+        .shop-panel { width: 260px; height: 100vh; background-color: var(--panel); border-left: 4px solid #444; display: flex; flex-direction: column; padding: 15px; box-sizing: border-box; overflow-y: auto; }
+        .shop-title { font-size: 22px; font-weight: bold; margin-bottom: 15px; text-align: center; border-bottom: 2px solid #444; padding-bottom: 5px; }
+        .upgrade-btn { background-color: #444; color: white; border: 2px solid var(--btn-border); padding: 10px; margin-bottom: 10px; border-radius: 8px; cursor: pointer; text-align: left; display: flex; flex-direction: column; }
+        .upgrade-btn:disabled { background-color: #333; color: #777; cursor: not-allowed; }
+        .upgrade-name { font-weight: bold; font-size: 14px; }
+        .upgrade-cost { font-size: 12px; color: #ccc; }
+        .shop-divider { text-align: center; margin: 10px 0; font-weight: bold; color: #ffcc00; font-size: 14px; }
+
+        /* Служебные кнопки */
+        .top-left-controls { position: absolute; left: 20px; top: 20px; display: flex; gap: 15px; align-items: center; z-index: 10; }
+        .icon-btn { font-size: 32px; cursor: pointer; transition: transform 0.3s; }
+        .icon-btn:hover { transform: rotate(45deg); }
+        #diamond-counter { font-size: 24px; font-weight: bold; color: #00ffff; display: none; text-shadow: 0 0 5px rgba(0,255,255,0.5); }
+        
+        .bottom-left-controls { position: absolute; left: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 10px; z-index: 10; }
+        .action-btn { color: white; border: none; border-radius: 6px; padding: 10px 16px; font-size: 14px; font-weight: bold; cursor: pointer; }
+        #reset-btn { background-color: #2ea44f; }
+        #prestige-btn { background-color: #00e5ff; color: #000; display: none; box-shadow: 0 0 10px #00e5ff; }
+
+        /* Настройки */
+        #settings-modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background-color: #333; color: #fff; padding: 20px; border-radius: 12px; border: 3px solid #222; z-index: 100; width: 300px; max-height: 80vh; overflow-y: auto; }
+        .modal-overlay { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:99; }
+        .close-modal { float: right; cursor: pointer; font-size: 20px; }
+        .ach-item { padding: 6px; margin-bottom: 5px; background: #444; border-radius: 4px; font-size: 12px; display: flex; justify-content: space-between; }
+        .ach-unlocked { border-left: 4px solid #ffcc00; background: #554422; }
+
+        /* Тост Steam */
+        #toast { position: absolute; left: -350px; top: 20px; width: 260px; background: #1c2630; border: 2px solid #54a5d4; border-radius: 4px; padding: 10px; color: #fff; display: flex; align-items: center; z-index: 1000; transition: left 0.5s cubic-bezier(0.18, 0.89, 0.32, 1.28); }
+        #toast.show { left: 20px; }
+    </style>
+</head>
+<body>
+
+    <!-- Уведомление Steam -->
+    <div id="toast"><span style="font-size:24px; margin-right:10px;">🏆</span><div><div style="font-size:10px; color:#54a5d4; font-weight:bold;" id="t-alert">ДОСТИЖЕНИЕ!</div><div style="font-size:14px; font-weight:bold;" id="t-name"></div></div></div>
+
+    <!-- Модалка настроек -->
+    <div class="modal-overlay" id="overlay" onclick="toggleSettings(false)"></div>
+    <div id="settings-modal">
+        <span class="close-modal" onclick="toggleSettings(false)">✕</span>
+        <h2 id="m-title">Настройки</h2>
+        <label><input type="checkbox" id="sound-chk" onchange="soundEnabled=this.checked; save()"> <span id="m-sound">Звук</span></label><br><br>
+        <label><input type="checkbox" id="theme-chk" onchange="toggleTheme(this.checked)"> <span id="m-theme">Светлая тема</span></label><br><br>
+        <button onclick="toggleLang()" id="m-lang-btn" class="menu-btn" style="font-size:14px; padding:5px; min-width:auto; margin:0;">Язык: RU</button>
+        <h3 id="m-ach-title">Достижения</h3>
+        <div id="ach-container"></div>
+    </div>
+
+    <!-- ЭКРАН 1: ГЛАВНОЕ МЕНЮ -->
+    <div id="menu-screen" class="screen">
+        <h1 id="menu-title">Симулятор Кликера</h1>
+        <button class="menu-btn" onclick="changeScreen('game')" id="btn-play">Играть</button>
+        <button class="menu-btn" onclick="toggleSettings(true)" id="btn-settings">Настройки</button>
+    </div>
+
+    <!-- ЭКРАН 2: ИГРА -->
+    <div id="game-screen" class="screen">
+        <div class="top-left-controls">
+            <div id="settings-icon" class="icon-btn" onclick="toggleSettings(true)">⚙️</div>
+            <div id="diamond-counter">💎 <span id="diamond-val">0</span></div>
+        </div>
+        <div class="bottom-left-controls">
+            <button id="prestige-btn" class="action-btn" onclick="prestigeGame()">Перерождение</button>
+            <button id="reset-btn" class="action-btn" onclick="resetGame()">Сброс прогресса</button>
+            <button class="action-btn" style="background:#555;" onclick="changeScreen('menu')" id="btn-to-menu">В меню</button>
+        </div>
+        <div class="game-container">
+            <div id="counter">0</div>
+            <div class="btn-wrapper" id="btn-wrapper"><button id="click-btn" onclick="handleBtnClick()"></button></div>
+        </div>
+        <div class="shop-panel">
+            <div class="shop-title" id="shop-main-title">Магазин</div>
+            <div id="upgrades-list"></div>
+            <div class="shop-divider" id="shop-cosm-title">Внешний вид</div>
+            <div id="colors-list"></div>
+        </div>
+    </div>
+
+    <script>
+        // Тексты локализации
+        const langData = {
+            ru: { title: "Симулятор Кликера", play: "Играть", settings: "Настройки", toMenu: "В меню", reset: "Сбросить прогресс", prestige: "Перерождение", mTitle: "Настройки", mSound: "Включить звук", mTheme: "Светлая тема", mAch: "Достижения", sMain: "Магазин", sCosm: "Внешний вид", toast: "Достижение разблокировано!", cost: "Цена", bought: "Куплено", alertP: "Вы точно хотите переродиться?", alertR: "Вы точно хотите сбросить прогресс, кроме алмазов?" },
+            en: { title: "Clicker Simulator", play: "Play", settings: "Settings", toMenu: "Main Menu", reset: "Reset Progress", prestige: "Ascend", mTitle: "Settings", mSound: "Enable Sound", mTheme: "Light Theme", mAch: "Achievements", sMain: "Shop", sCosm: "Cosmetics", toast: "Achievement Unlocked!", cost: "Price", bought: "Owned", alertP: "Are you sure you want to ascend?", alertR: "Are you sure you want to reset everything except diamonds?" }
+        };
+
+        // Исходные данные
+        let lang = localStorage.getItem('clk_lang') || 'ru';
+        let count = parseFloat(localStorage.getItem('clk_count')) || 0;
+        let clickPower = parseInt(localStorage.getItem('clk_power')) || 1;
+        let autoCPS = parseInt(localStorage.getItem('clk_auto')) || 0;
+        let diamonds = parseInt(localStorage.getItem('clk_diamonds')) || 0;
+        let soundEnabled = localStorage.getItem('clk_sound') !== 'false';
+        let lightTheme = localStorage.getItem('clk_theme') === 'true';
+        let currentBtnColor = localStorage.getItem('clk_color') || '#ff0000';
+        
+        let upgradeLevels = JSON.parse(localStorage.getItem('clk_levels')) || {};
+        let purchasedColors = JSON.parse(localStorage.getItem('clk_pcolors')) || { Red: true };
+        let unlockedAch = JSON.parse(localStorage.getItem('clk_ach')) || {};
+
+        const upgConfig = {
+            click1:{n:"+1 к клику",b:15,f:1.2,v:1,a:false}, click2:{n:"+2 к клику",b:40,f:1.3,v:2,a:false}, click3:{n:"+3 к клику",b:100,f:1.35,v:3,a:false},
+            click4:{n:"+4 к клику",b:250,f:1.4,v:4,a:false}, click5:{n:"+5 к клику",b:600,f:1.45,v:5,a:false}, click10:{n:"+10 к клику",b:2000,f:1.5,v:10,a:false},
+            auto15:{n:"Автокликер +15",b:500,f:1.5,v:15,a:true}, auto50:{n:"Мегакликер +50",b:3500,f:1.6,v:50,a:true}, auto100:{n:"Гигакликер +100",b:10000,f:1.7,v:100,a:true}
+        };
+        const colorConfig = { Green:{n:"Зеленая",p:150,c:"#2ea44f"}, Blue:{n:"Синяя",p:400,c:"#0055ff"}, Purple:{n:"Фиолетовая",p:1000,c:"#9900ff"}, Gold:{n:"Золотая",p:5000,c:"#ffd700"} };
+        const achConfig = {
+            f_click: { ru:["Первое нажатие","Сделать клик"], en:["First Click","Make a click"] },
+            f_upg: { ru:["Прогресс не стоит на месте!","Купить улучшение"], en:["Moving Forward","Buy upgrade"] },
+            f_cosm: { ru:["Дизайнер","Купить смену внешности"], en:["Designer","Buy a cosmetic"] },
+            s_10: { ru:["Десятка","Набрать 10 очков"], en:["Perfect Ten","Get 10 score"] },
+            s_100: { ru:["Сотня","Набрать 100 очков"], en:["Century","Get 100 score"] },
+            s_1k: { ru:["Богач","Набрать 10,000 очков"], en:["Rich","Get 10,000 score"] },
+            s_gold: { ru:["Золотая лихорадка","Купить золотой цвет"], en:["Gold Rush","Buy gold color"] },
+            s_1m: { ru:["Да ты миллионер!","Набрать 1,000,000 очков"], en:["Millionaire!","Get 1,000,000 score"] }
+        };
+
+        // Звуковой движок
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound() {
+            if(!soundEnabled)return; if(audioCtx.state==='suspended')audioCtx.resume();
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.type = 'sine'; osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(80, audioCtx.currentTime+0.1);
+            gain.gain.setValueAtTime(0.2, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime+0.1);
+            osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime+0.1);
+        }
+
+        // Рендер элементов интерфейса магазина (генерируется кодом для экономии места)
+        function initShop() {
+            let uHtml = '', cHtml = '';
+            for(let k in upgConfig) uHtml += `<button class="upgrade-btn" id="upg-${k}" onclick="buyUpgrade('${k}')"><span class="upgrade-name">${upgConfig[k].n}</span><span id="cost-${k}" class="upgrade-cost"></span></button>`;
+            for(let k in colorConfig) cHtml += `<button class="upgrade-btn" id="col-${k}" onclick="buyColor('${k}')"><span class="upgrade-name">${colorConfig[k].n}</span><span id="colcost-${k}" class="upgrade-cost"></span></button>`;
+            document.getElementById('upgrades-list').innerHTML = uHtml;
+            document.getElementById('colors-list').innerHTML = cHtml;
+        }
+
+        function updateUI() {
+            let t = langData[lang];
+            document.getElementById('menu-title').textContent = t.title;
+            document.getElementById('btn-play').textContent = t.play;
+            document.getElementById('btn-settings').textContent = t.settings;
+            document.getElementById('btn-to-menu').textContent = t.toMenu;
+            document.getElementById('reset-btn').textContent = t.reset;
+            document.getElementById('prestige-btn').textContent = t.prestige;
+            document.getElementById('m-title').textContent = t.mTitle;
+            document.getElementById('m-sound').textContent = t.mSound;
+            document.getElementById('m-theme').textContent = t.mTheme;
+            document.getElementById('m-ach-title').textContent = t.mAch;
+            document.getElementById('shop-main-title').textContent = t.sMain;
+            document.getElementById('shop-cosm-title').textContent = t.sCosm;
+            document.getElementById('m-lang-btn').textContent = "Language: " + lang.toUpperCase();
+
+            // Модификатор силы клика от алмазов (+5% за штуку)
+            let diamondMultiplier = 1 + (diamonds * 0.05);
+            document.getElementById('counter').textContent = Math.floor(count);
+            document.getElementById('click-btn').style.backgroundColor = currentBtnColor;
+            
+            if(diamonds > 0) {
+                document.getElementById('diamond-counter').style.display = 'block';
+                document.getElementById('diamond-val').textContent = diamonds;
+            } else {
+                document.getElementById('diamond-counter').style.display = 'none';
+            }
+
+            document.getElementById('prestige-btn').style.display = (count >= 1000000) ? 'block' : 'none';
+
+            // Обновление цен
+            for (let k in upgConfig) {
+                if(!upgradeLevels[k]) upgradeLevels[k] = 0;
+                let curPrice = Math.round(upgConfig[k].b * Math.pow(upgConfig[k].f, upgradeLevels[k]));
+                document.getElementById('cost-' + k).textContent = `${t.cost}: ${curPrice}`;
+                document.getElementById('upg-' + k).disabled = count < curPrice;
+            }
+            for (let k in colorConfig) {
+                let btn = document.getElementById('col-' + k);
+                if(purchasedColors[k]) {
+                    document.getElementById('colcost-' + k).textContent = t.bought;
+                    btn.disabled = false;
+                } else {
+                    document.getElementById('colcost-' + k).textContent = `${t.cost}: ${colorConfig[k].p}`;
+                    btn.disabled = count < colorConfig[k].p;
+                }
+            }
+
+            // Проверка автоматических ачивок по очкам
+            if(count >= 10) triggerAch('s_10');
+            if(count >= 100) triggerAch('s_100');
+            if(count >= 10000) triggerAch('s_1k');
+            if(count >= 1000000) triggerAch('s_1m');
+        }
+
+        function handleBtnClick() {
+            let diamondMultiplier = 1 + (diamonds * 0.05);
+            let totalPower = Math.round(clickPower * diamondMultiplier);
+            count += totalPower;
+            triggerAch('f_click');
+            
+            let text = document.createElement('div');
+            text.className = 'floating-text'; text.textContent = '+' + totalPower;
+            let rx = (Math.random() - 0.5) * 100 - 50, ry = -100 - Math.random() * 40;
+            text.style.setProperty('--x', `${rx}px`); text.style.setProperty('--y', `${ry}px`);
+            document.getElementById('btn-wrapper').appendChild(text);
+            setTimeout(() => text.remove(), 600);
+
+            playSound(); updateUI(); save();
+        }
+
+        function buyUpgrade(k) {
+            if(!upgradeLevels[k]) upgradeLevels[k] = 0;
+            let curPrice = Math.round(upgConfig[k].b * Math.pow(upgConfig[k].f, upgradeLevels[k]));
+            if(count >= curPrice) {
+                count -= curPrice; upgradeLevels[k]++;
+                if(upgConfig[k].a) autoCPS += upgConfig[k].v;
+                else clickPower += upgConfig[k].v;
+                triggerAch('f_upg'); playSound(); updateUI(); save();
+            }
+        }
+
+        function buyColor(k) {
+            if(purchasedColors[k]) {
+                currentBtnColor = colorConfig[k].c;
+                if(k === 'Gold') triggerAch('s_gold');
+                updateUI(); save();
+            } else if(count >= colorConfig[k].p) {
+                count -= colorConfig[k].p; purchasedColors[k] = true;
+                currentBtnColor = colorConfig[k].c;
+                if(k === 'Gold') triggerAch('s_gold');
+                triggerAch('f_cosm'); playSound(); updateUI(); save();
+            }
+        }
+
+        function triggerAch(k) {
+            if(!unlockedAch[k]) {
+                unlockedAch[k] = true; save();
+                document.getElementById('t-alert').textContent = langData[lang].toast;
+                document.getElementById('t-name').textContent = achConfig[k][lang][0];
+                let t = document.getElementById('toast');
+                t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 3000);
+                playSound();
+            }
+        }
+
+        function toggleSettings(show) {
+            document.getElementById('settings-modal').style.display = show ? 'block' : 'none';
+            document.getElementById('overlay').style.display = show ? 'block' : 'none';
+            if(show) {
+                let html = '', c = document.getElementById('ach-container');
+                for(let k in achConfig) {
+                    let un = unlockedAch[k];
+                    html += `<div class="ach-item ${un?'ach-unlocked':''}"><div><strong>${achConfig[k][lang][0]}</strong><br><small>${achConfig[k][lang][1]}</small></div><div>${un?'🔓':'🔒'}</div></div>`;
+                }
+                c.innerHTML = html;
+                document.getElementById('sound-chk').checked = soundEnabled;
+                document.getElementById('theme-chk').checked = lightTheme;
+            }
+        }
+
+        function changeScreen(s) {
+            document.getElementById('menu-screen').style.display = s==='menu'?'flex':'none';
+            document.getElementById('game-screen').style.display = s==='game'?'flex':'none';
+        }
+        function toggleTheme(chk) { lightTheme = chk; document.body.classList.toggle('light-theme', chk); save(); }
+        function toggleLang() { lang = (lang === 'ru') ? 'en' : 'ru'; updateUI(); toggleSettings(true); save(); }
+
+        function save() {
+            localStorage.setItem('clk_lang', lang); localStorage.setItem('clk_count', count);
+            localStorage.setItem('clk_power', clickPower); localStorage.setItem('clk_auto', autoCPS);
+            localStorage.setItem('clk_diamonds', diamonds); localStorage.setItem('clk_sound', soundEnabled);
+            localStorage.setItem('clk_theme', lightTheme); localStorage.setItem('clk_color', currentBtnColor);
+            localStorage.setItem('clk_levels', JSON.stringify(upgradeLevels)); localStorage.setItem('clk_pcolors', JSON.stringify(purchasedColors));
+            localStorage.setItem('clk_ach', JSON.stringify(unlockedAch));
+        }
+
+        function prestigeGame() {
+            if(confirm(langData[lang].alertP)) {
+                diamonds += 1; count = 0; clickPower = 1; autoCPS = 0; currentBtnColor = '#ff0000';
+                upgradeLevels = {}; purchasedColors = { Red: true }; unlockedAch = {}; save(); updateUI();
+            }
+        }
+
+        function resetGame() {
+            if(confirm(langData[lang].alertR)) {
+                count = 0; clickPower = 1; autoCPS = 0; currentBtnColor = '#ff0000';
+                upgradeLevels = {}; purchasedColors = { Red: true }; unlockedAch = {}; save(); updateUI();
+            }
+        }
+
+        // Запуск таймеров
+        setInterval(() => { if (autoCPS > 0) { count += autoCPS / 10; updateUI(); } }, 100);
+        setInterval(save, 5000);
+
+        // Инициализация
+        initShop();
+        document.body.classList.toggle('light-theme', lightTheme);
+        updateUI();
+    </script>
+</body>
+</html>
